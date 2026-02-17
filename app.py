@@ -1,39 +1,42 @@
 import streamlit as st
 import pandas as pd
 
+st.set_page_config(page_title="Inventory Analyzer", layout="wide")
 st.title("📦 Inventory vs. Scans Analyzer")
 
-st.write("Upload your Master Stock list and your Daily Scans to find the differences.")
-
-# File uploaders
-master_file = st.file_with_container = st.file_uploader("Upload Master Stock (CSV)", type="csv")
+# 1. File Uploaders
+master_file = st.file_uploader("Upload Master Stock (CSV)", type="csv")
 scans_file = st.file_uploader("Upload Scanned Items (CSV)", type="csv")
 
 if master_file and scans_file:
     df_master = pd.read_csv(master_file)
     df_scans = pd.read_csv(scans_file)
     
-    st.subheader("Data Preview")
-    col1, col2 = st.columns(2)
-    with col1:
-        st.write("Master List", df_master.head())
-    with col2:
-        st.write("Scans List", df_scans.head())
-
-    # Column selection
+    # 2. Select the ID Column (e.g., SKU or Barcode)
     sku_col = st.selectbox("Select the SKU/Barcode column", df_master.columns)
+    stock_col = st.selectbox("Select your 'Opening Stock' column", df_master.columns)
     
     if st.button("Analyze Inventory"):
-        # Count scans
+        # 3. Process the math
         scan_counts = df_scans[sku_col].value_counts().reset_index()
         scan_counts.columns = [sku_col, 'Items_Sold']
         
-        # Merge with master
+        # Merge and calculate Current Stock
         result = pd.merge(df_master, scan_counts, on=sku_col, how='left').fillna(0)
+        result['Current_Stock'] = result[stock_col] - result['Items_Sold']
         
-        st.success("Analysis Complete!")
-        st.dataframe(result)
+        # 4. Styling Function: Highlight Red if Current_Stock < 10
+        def highlight_low_stock(row):
+            color = 'background-color: #ffcccc' if row.Current_Stock < 10 else ''
+            return [color] * len(row)
+
+        st.subheader("Inventory Report")
+        st.write("🔴 Highlighted rows indicate stock is below 10 units.")
         
-        # Download button
+        # Apply the style and display
+        styled_df = result.style.apply(highlight_low_stock, axis=1)
+        st.dataframe(styled_df, use_container_width=True)
+        
+        # 5. Download Button
         csv = result.to_csv(index=False).encode('utf-8')
         st.download_button("Download Report", data=csv, file_name="inventory_report.csv", mime="text/csv")
