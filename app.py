@@ -17,26 +17,27 @@ if master_file and scans_file:
     stock_col = st.selectbox("Select your 'Opening Stock' column", df_master.columns)
     
     if st.button("Analyze Inventory"):
-        # 3. Process the math
+        # 3. Process the math: count occurrences of each SKU in the scans file
         scan_counts = df_scans[sku_col].value_counts().reset_index()
         scan_counts.columns = [sku_col, 'Items_Sold']
         
-        # Merge and calculate Current Stock
+        # Merge scan counts with the master list and calculate Current Stock
         result = pd.merge(df_master, scan_counts, on=sku_col, how='left').fillna(0)
         result['Current_Stock'] = result[stock_col] - result['Items_Sold']
         
-        # 4. Styling Function: Highlight Red if Current_Stock < 10
+        # 4. Styling Function: Highlight rows in Red if Current_Stock is less than 10
         def highlight_low_stock(row):
+            # You can change '10' to any number that fits your needs
             color = 'background-color: #ffcccc' if row.Current_Stock < 10 else ''
             return [color] * len(row)
 
         st.subheader("Inventory Report")
         st.write("🔴 Highlighted rows indicate stock is below 10 units.")
         
-        # Apply the style and display
+        # Apply the style and display the table
         styled_df = result.style.apply(highlight_low_stock, axis=1)
         st.dataframe(styled_df, use_container_width=True)
         
-        # 5. Download Button
+        # 5. Download Button for the processed report
         csv = result.to_csv(index=False).encode('utf-8')
         st.download_button("Download Report", data=csv, file_name="inventory_report.csv", mime="text/csv")
